@@ -148,7 +148,7 @@ export default function Opportunities() {
       setError("");
 
       const data = await getEmails();
-      setEmails(data);
+      setEmails(data.emails || []);
     } catch (err) {
       setError(err.message);
     } finally {

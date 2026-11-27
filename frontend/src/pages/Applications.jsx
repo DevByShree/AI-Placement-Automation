@@ -48,7 +48,7 @@ export default function Applications() {
       setError("");
 
       const data = await getEmails();
-      setEmails(data);
+      setEmails(data.emails || []);
     } catch (err) {
       setError(err.message);
     } finally {

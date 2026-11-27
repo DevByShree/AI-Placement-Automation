@@ -32,7 +32,7 @@ export default function Dashboard() {
       setError("");
 
       const data = await getEmails();
-      setEmails(data);
+      setEmails(data.emails || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -93,54 +93,26 @@ export default function Dashboard() {
         </button>
       </header>
 
-      {/* Error */}
       {error && (
         <div className="bg-[#fff1f3] text-[#b4233f] border border-[#ffd6dc] px-3.25 py-2.5 rounded-[9px] flex justify-between mb-3.75 text-xs">
           <span>{error}</span>
 
-          <button
-            onClick={() => setError("")}
-            className="border-0 bg-transparent text-inherit text-lg"
-          >
+          <button onClick={() => setError("")} className="border-0 bg-transparent text-inherit text-lg" >
             ×
           </button>
         </div>
       )}
 
-      {/* Stats */}
       <section className="grid grid-cols-5 gap-3.25 mb-5 max-[1100px]:grid-cols-3 max-[600px]:grid-cols-2">
-        <StatCard
-          label="Total Opportunities"
-          value={loading ? "—" : stats.total}
-          icon="◈"
-        />
 
-        <StatCard
-          label="Applied"
-          value={loading ? "—" : stats.applied}
-          icon="✓"
-        />
+        <StatCard label="Total Opportunities" value={loading ? "—" : stats.total} icon="◈" />
+        <StatCard label="Applied" value={loading ? "—" : stats.applied} icon="✓" />
+        <StatCard label="Interviews" value={loading ? "—" : stats.interviews} icon="◎" />
+        <StatCard label="Selected" value={loading ? "—" : stats.selected} icon="★" />
+        <StatCard label="Needs Review" value={loading ? "—" : stats.review} icon="!" />
 
-        <StatCard
-          label="Interviews"
-          value={loading ? "—" : stats.interviews}
-          icon="◎"
-        />
-
-        <StatCard
-          label="Selected"
-          value={loading ? "—" : stats.selected}
-          icon="★"
-        />
-
-        <StatCard
-          label="Needs Review"
-          value={loading ? "—" : stats.review}
-          icon="!"
-        />
       </section>
 
-      {/* Overview */}
       <section className="bg-white border border-[#e9edf4] rounded-[14px] overflow-hidden">
         <div className="px-5.5 py-5 border-b border-[#edf0f5]">
           <h3 className="m-0 text-base font-semibold">
@@ -174,11 +146,7 @@ export default function Dashboard() {
             </p>
 
             <p className="text-3xl font-bold text-[#344054] m-0">
-              {stats.applied
-                ? `${Math.round(
-                    (stats.interviews / stats.applied) * 100
-                  )}%`
-                : "0%"}
+              {stats.applied ? `${Math.round((stats.interviews / stats.applied) * 100)}%` : "0%"}
             </p>
 
             <p className="text-[#667085] text-xs mt-2">
@@ -189,7 +157,6 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="flex justify-between gap-2 py-4.5 px-0.5 text-[#98a2b3] text-[9px] max-[600px]:flex-col">
         <span>
           Placement AI • Local AI + n8n + Gmail + SQLite
