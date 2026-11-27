@@ -1,14 +1,6 @@
 import express from "express";
-
-import {
-    getEmails,
-    analyzeEmail,
-    updateApplicationStatus
-} from "../controllers/gmails.js";
-
-import {
-    healthCheck
-} from "../controllers/health.js";
+import { getEmails, analyzeEmail, updateApplicationStatus } from "../controllers/gmails.js";
+import { healthCheck } from "../controllers/health.js";
 
 const router = express.Router();
 

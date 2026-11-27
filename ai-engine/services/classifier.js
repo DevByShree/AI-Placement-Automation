@@ -1,5 +1,5 @@
 import { generateText } from "../config/model.js";
-import { parseJsonFromModel } from "../json-utils.js";
+import { parseJsonFromModel } from "../utils/json-utils.js";
 import classifierprompt from "../prompts/classifier.js"
 
 const ALLOWED_TYPES = ["JOB_OPPORTUNITY", "ASSESSMENT", "INTERVIEW", "SELECTION", "REJECTION", "OTHER"];

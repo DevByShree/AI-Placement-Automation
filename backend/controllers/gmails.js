@@ -1,24 +1,18 @@
-
 import { findAllEmails } from "../repositories/emailRepository.js";
-
 import { processEmail, changeApplicationStatus } from "../services/emailService.js";
 
-// GET ALL EMAILS
 export function getEmails(req, res, next) {
     try {
         const emails = findAllEmails();
-
         return res.json({
             success: true,
             count: emails.length,
             emails
         });
-    } catch (error) {
-        next(error);
     }
+    catch (error) { next(error); }
 }
 
-// ANALYZE EMAIL
 export async function analyzeEmail(req, res, next) {
     try {
         const result = await processEmail(req.body);
@@ -28,12 +22,10 @@ export async function analyzeEmail(req, res, next) {
             message: "Email analyzed successfully",
             ...result
         });
-    } catch (error) {
-        next(error);
     }
+    catch (error) { next(error); }
 }
 
-// UPDATE APPLICATION STATUS
 export function updateApplicationStatus(req, res, next) {
     try {
         const id = Number(req.params.id);
@@ -53,9 +45,8 @@ export function updateApplicationStatus(req, res, next) {
             });
         }
 
-        // Status update delegated to service/repository layer
-        // const result = updateEmailStatusFromController(id, status);
         const result = changeApplicationStatus(id, status);
+
         if (!result.changes) {
             return res.status(404).json({
                 success: false,
@@ -69,7 +60,5 @@ export function updateApplicationStatus(req, res, next) {
             message: "Application status updated successfully."
         });
 
-    } catch (error) {
-        next(error);
-    }
+    } catch (error) { next(error); }
 }

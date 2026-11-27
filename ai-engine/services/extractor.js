@@ -1,6 +1,6 @@
 import { generateText } from "../config/model.js";
 import { parseJsonFromModel } from "../utils/json-utils.js";
-import { validatePlacementExtraction } from "../utils/extraction-validator.js";
+import { validatePlacementExtraction } from "../utils/placement-extraction.validator.js";
 import extractorprompt from "../prompts/extractor.js";
 
 export async function extractPlacementDetails({ subject = "", body = "" }) {

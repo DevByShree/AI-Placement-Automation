@@ -1,6 +1,5 @@
-
-import { classifyEmail } from "../../ai-engine/classifier.js";
-import { extractPlacementDetails } from "../../ai-engine/extractor.js";
+import { classifyEmail } from "../../ai-engine/services/classifier.js";
+import { extractPlacementDetails } from "../../ai-engine/services/extractor.js";
 import { createEmail, updateEmailStatus } from "../repositories/emailRepository.js";
 
 export async function processEmail(data = {}) {
@@ -40,11 +39,7 @@ export async function processEmail(data = {}) {
         saved = createEmail(record);
     }
 
-    return {
-        classification,
-        details,
-        saved
-    };
+    return { classification, details, saved };
 }
 export function changeApplicationStatus(id, status) {
     return updateEmailStatus(id, status);

@@ -1,4 +1,4 @@
-export default extractorprompt = `You are an expert placement email information extraction system.
+const extractorprompt = `You are an expert placement email information extraction system.
 
 Your job is to extract accurate recruitment information from emails.
 
@@ -133,4 +133,8 @@ Required JSON structure:
     "evidence": null
   },
   "email_type": "OTHER"
-}`
+}
+
+`
+
+export default extractorprompt;

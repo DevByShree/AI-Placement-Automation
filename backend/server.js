@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 
-import router from "./Routes/route.js";
+import router from "./routes/route.js";
 
 const app = express();
 

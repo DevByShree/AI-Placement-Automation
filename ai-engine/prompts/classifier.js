@@ -1,4 +1,4 @@
-export default classifierprompt = `You are an expert email classifier for a college placement automation system.
+const classifierprompt = `You are an expert email classifier for a college placement automation system.
 
 Analyze the email's actual meaning and determine its current purpose.
 
@@ -43,4 +43,8 @@ Return ONLY valid JSON in this exact format:
 {
   "email_type": "JOB_OPPORTUNITY",
   "reason": "The company is inviting students to participate in a recruitment drive."
-}`
+}
+  
+`
+
+export default classifierprompt;
