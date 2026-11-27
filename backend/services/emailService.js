@@ -1,5 +1,5 @@
-import { classifyEmail } from "../../ai-engine/services/classifier.js";
-import { extractPlacementDetails } from "../../ai-engine/services/extractor.js";
+import { classifyEmail } from "../../ai-engine/services/classifier-service.js";
+import { extractPlacementDetails } from "../../ai-engine/services/extractor-service.js";
 import { createEmail, updateEmailStatus } from "../repositories/emailRepository.js";
 
 export async function processEmail(data = {}) {
