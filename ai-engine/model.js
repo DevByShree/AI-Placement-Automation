@@ -1,38 +1,4 @@
-// import { pipeline, env } from "@huggingface/transformers";
-
-// env.allowLocalModels = true;
-// // Model files are cached by Transformers.js after the first download.
-
-// const MODEL_ID = process.env.MODEL_ID || "qwen2.5:1.5b";
-// let generatorPromise;
-
-// export async function loadModel() {
-//   if (!generatorPromise) {
-//     generatorPromise = pipeline("text-generation", MODEL_ID, {
-//       dtype: "q4"
-//     }).catch((error) => {
-//       generatorPromise = undefined;
-//       throw error;
-//     });
-//   }
-//   return generatorPromise;
-// }
-
-// export async function generateText(messages) {
-//   const generator = await loadModel();
-//   const output = await generator(messages, {
-//     max_new_tokens: 350,
-//     do_sample: false
-//   });
-
-//   const generated = output?.[0]?.generated_text;
-//   if (Array.isArray(generated)) {
-//     return generated.at(-1)?.content ?? "";
-//   }
-//   return typeof generated === "string" ? generated : JSON.stringify(generated);
-// }
-
-
+//sagar
 
 const OLLAMA_URL =
   process.env.OLLAMA_URL || "http://localhost:11434/api/chat";
@@ -70,4 +36,87 @@ export async function generateText(messages) {
   console.log(data)
 
   return data?.message?.content ?? "";
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//shree
+
+import { GoogleGenAI } from "@google/genai";
+import "dotenv/config";
+
+const API_KEY = process.env.GEMINI_API_KEY;
+
+if (!API_KEY) {
+  throw new Error("GEMINI_API_KEY is missing in .env file");
+}
+
+const MODEL_ID =
+  process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+
+
+const ai = new GoogleGenAI({
+  apiKey: API_KEY
+});
+
+let generationQueue = Promise.resolve();
+
+async function runGeneration(messages) {
+  const systemInstruction = messages
+    .filter((msg) => msg.role === "system")
+    .map((msg) => msg.content)
+    .join("\n\n");
+
+  const contents = messages
+    .filter((msg) => msg.role !== "system")
+    .map((msg) => ({
+      role: msg.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(msg.content) }]
+    }));
+
+  const response = await ai.models.generateContent({
+    model: MODEL_ID,
+    contents,
+    config: {
+      systemInstruction,
+      temperature: 0.1,
+      maxOutputTokens: 2048
+    }
+  });
+
+  const result = response.text;
+
+  if (!result) {
+    throw new Error("Gemini returned an empty response");
+  }
+
+  return result.trim();
+}
+
+export async function generateText(messages) {
+  console.log("GEMINI INPUT:", messages);
+  const currentTask = generationQueue.then(() =>
+    runGeneration(messages)
+  );
+
+  generationQueue = currentTask.catch(() => { });
+
+  const result = await currentTask;
+  console.log("GEMINI OUTPUT:", result);
+
+  return result;
 }

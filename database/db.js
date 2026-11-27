@@ -3,9 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 const db = new Database(path.join(__dirname, "placements.db"));
 
 db.pragma("journal_mode = WAL");
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS emails (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,17 +57,46 @@ export function saveEmail(record) {
     application_url: record.application_url ?? null,
     raw_body: record.raw_body ?? null
   });
-  return { inserted: result.changes === 1, id: result.lastInsertRowid };
+
+  let id = result.lastInsertRowid;
+
+  if (result.changes === 0 && record.gmail_message_id) {
+    const existing = db.prepare(
+      "SELECT id FROM emails WHERE gmail_message_id = ?"
+    ).get(record.gmail_message_id);
+
+    id = existing?.id ?? null;
+  }
+
+  return {
+    inserted: result.changes === 1,
+    id
+  };
 }
 
 export function listEmails() {
-  return db.prepare("SELECT * FROM emails ORDER BY created_at DESC").all();
+  return db.prepare(
+    "SELECT * FROM emails ORDER BY created_at DESC"
+  ).all();
 }
 
 export function updateStatus(id, status) {
-  const allowed = ["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED"];
-  if (!allowed.includes(status)) throw new Error("Invalid application status.");
-  return db.prepare("UPDATE emails SET application_status = ? WHERE id = ?").run(status, id);
+  const allowed = [
+    "NOT_APPLIED",
+    "APPLIED",
+    "ASSESSMENT",
+    "INTERVIEW",
+    "SELECTED",
+    "REJECTED"
+  ];
+
+  if (!allowed.includes(status)) {
+    throw new Error("Invalid application status.");
+  }
+
+  return db.prepare(
+    "UPDATE emails SET application_status = ? WHERE id = ?"
+  ).run(status, id);
 }
 
 export default db;
