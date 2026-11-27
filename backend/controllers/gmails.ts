@@ -1,19 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
-
 import { findAllEmails } from "../repositories/emailRepository.js";
-import {
-    processEmail,
-    changeApplicationStatus,
-} from "../services/emailService.js";
+import { processEmail, changeApplicationStatus } from "../services/emailService.js";
 
-export function getEmails(
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
+export function getEmails(req: Request, res: Response, next: NextFunction) {
     try {
         const emails = findAllEmails();
-
         return res.json({
             success: true,
             count: emails.length,
@@ -25,11 +16,7 @@ export function getEmails(
 }
 
 
-export async function analyzeEmail(
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
+export async function analyzeEmail(req: Request, res: Response, next: NextFunction) {
     try {
         const result = await processEmail(req.body);
 
@@ -44,11 +31,7 @@ export async function analyzeEmail(
 }
 
 
-export function updateApplicationStatus(
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
+export function updateApplicationStatus(req: Request, res: Response, next: NextFunction) {
     try {
         const id = Number(req.params.id);
         const status = req.body?.status;

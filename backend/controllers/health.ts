@@ -1,9 +1,6 @@
 import { Request, Response } from "express";
 
-export interface ControllerContext {
-    req: Request;
-    res: Response;
-}
+export interface ControllerContext { req: Request; res: Response; }
 
 export function healthCheck({ req, res }: ControllerContext) {
     res.json({
