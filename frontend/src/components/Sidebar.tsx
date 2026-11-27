@@ -1,10 +1,28 @@
 import { NavLink } from "react-router-dom";
+import type { NavItem } from "../type";
 
-const navItems = [
-  { path: "/dashboard", label: "Dashboard", icon: "▦", },
-  { path: "/opportunities", label: "Opportunities", icon: "✉", },
-  { path: "/applications", label: "Applications", icon: "✓", },
-  { path: "/settings", label: "Settings", icon: "⚙", },
+
+const navItems: NavItem[] = [
+  {
+    path: "/dashboard",
+    label: "Dashboard",
+    icon: "▦",
+  },
+  {
+    path: "/opportunities",
+    label: "Opportunities",
+    icon: "✉",
+  },
+  {
+    path: "/applications",
+    label: "Applications",
+    icon: "✓",
+  },
+  {
+    path: "/settings",
+    label: "Settings",
+    icon: "⚙",
+  },
 ];
 
 export default function Sidebar() {

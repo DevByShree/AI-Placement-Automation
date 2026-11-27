@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { getEmails, API_URL } from "../api";
 
-function StatCard({ label, value, icon }) {
+import type { EmailRecord } from "../type";
+
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: string;
+}
+
+function StatCard({ label, value, icon, }: StatCardProps) {
   return (
     <div className="bg-white border border-[#e9edf4] rounded-xl p-4.25 flex items-center gap-3.25">
       <div className="w-8.75 h-8.75 grid place-items-center rounded-[9px] bg-[#f1edff] text-[#7c3aed] font-extrabold">
@@ -22,9 +30,9 @@ function StatCard({ label, value, icon }) {
 }
 
 export default function Dashboard() {
-  const [emails, setEmails] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [emails, setEmails] = useState<EmailRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
 
   const loadEmails = async () => {
     try {
@@ -33,8 +41,12 @@ export default function Dashboard() {
 
       const data = await getEmails();
       setEmails(data.emails || []);
-    } catch (err) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load emails."
+      );
     } finally {
       setLoading(false);
     }

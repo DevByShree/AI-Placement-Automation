@@ -1,24 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { getEmails, updateEmailStatus } from "../api";
+import { getEmails, updateEmailStatus, } from "../api";
 
-const STATUS_OPTIONS = [
-  "NOT_APPLIED",
-  "APPLIED",
-  "ASSESSMENT",
-  "INTERVIEW",
-  "SELECTED",
-  "REJECTED",
-];
+import type { ApplicationFilter, ApplicationStatus, EmailType, DetailProps, OpportunityModalProps, StatusSelectProps, TypeBadgeProps, EmailRecord, } from "../type";
+
+const STATUS_OPTIONS = ["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED",];
 
 function prettyStatus(value = "") {
   return value
     .toLowerCase()
-    .replaceAll("_", " ")
+    .replace(/_/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function TypeBadge({ type }) {
-  const map = {
+function TypeBadge({ type }: TypeBadgeProps) {
+
+  const map: Record<EmailType, string> = {
     JOB_OPPORTUNITY: "Job",
     ASSESSMENT: "Assessment",
     INTERVIEW: "Interview",
@@ -27,7 +23,7 @@ function TypeBadge({ type }) {
     OTHER: "Review",
   };
 
-  const classes = {
+  const classes: Partial<Record<EmailType, string>> = {
     JOB_OPPORTUNITY: "bg-[#eef4ff] text-[#3659a8]",
     ASSESSMENT: "bg-[#fff7e8] text-[#a15c00]",
     INTERVIEW: "bg-[#f2edff] text-[#6c35a8]",
@@ -37,25 +33,61 @@ function TypeBadge({ type }) {
 
   return (
     <span className={`inline-block rounded-full px-2 py-1.25 text-[9px] font-extrabold uppercase ${classes[type] || "bg-[#f2f4f7] text-[#667085]"}`} >
-      {map[type] || type || "Review"}
+      {map[type] || "Review"}
     </span>
   );
 }
 
-function StatusSelect({ value, onChange }) {
-  const classes = {
-    APPLIED: "bg-[#eef4ff] text-[#3659a8]",
-    ASSESSMENT: "bg-[#fff7e8] text-[#a15c00]",
-    INTERVIEW: "bg-[#f2edff] text-[#6c35a8]",
-    SELECTED: "bg-[#ecfdf3] text-[#16734a]",
-    REJECTED: "bg-[#fff1f3] text-[#b4233f]",
+function StatusSelect({
+  value,
+  onChange,
+}: StatusSelectProps) {
+
+  const classes: Partial<
+    Record<ApplicationStatus, string>
+  > = {
+    APPLIED:
+      "bg-[#eef4ff] text-[#3659a8]",
+
+    ASSESSMENT:
+      "bg-[#fff7e8] text-[#a15c00]",
+
+    INTERVIEW:
+      "bg-[#f2edff] text-[#6c35a8]",
+
+    SELECTED:
+      "bg-[#ecfdf3] text-[#16734a]",
+
+    REJECTED:
+      "bg-[#fff1f3] text-[#b4233f]",
   };
 
+  const STATUS_OPTIONS: ApplicationStatus[] = [
+    "NOT_APPLIED",
+    "APPLIED",
+    "ASSESSMENT",
+    "INTERVIEW",
+    "SELECTED",
+    "REJECTED",
+  ];
+
   return (
-    <select value={value || "NOT_APPLIED"} onChange={(e) => onChange(e.target.value)}
-      className={`border-0 outline-none rounded-full px-2.25 py-1.75 text-[9px] font-extrabold uppercase ${classes[value] || "bg-[#f2f4f7] text-[#475467]"}`} >
+    <select
+      value={value || "NOT_APPLIED"}
+      onChange={(e) =>
+        onChange(
+          e.target.value as ApplicationStatus
+        )
+      }
+      className={`border-0 outline-none rounded-full px-2.25 py-1.75 text-[9px] font-extrabold uppercase ${classes[value] ||
+        "bg-[#f2f4f7] text-[#475467]"
+        }`}
+    >
       {STATUS_OPTIONS.map((status) => (
-        <option key={status} value={status}>
+        <option
+          key={status}
+          value={status}
+        >
           {prettyStatus(status)}
         </option>
       ))}
@@ -63,7 +95,10 @@ function StatusSelect({ value, onChange }) {
   );
 }
 
-function Detail({ label, value }) {
+function Detail({
+  label,
+  value,
+}: DetailProps) {
   return (
     <div className="border border-[#edf0f5] rounded-[10px] p-3">
       <span className="block text-[#98a2b3] text-[10px] mb-1.25">
@@ -77,7 +112,7 @@ function Detail({ label, value }) {
   );
 }
 
-function OpportunityModal({ selected, onClose }) {
+function OpportunityModal({ selected, onClose }: OpportunityModalProps) {
   if (!selected) return null;
 
   return (
@@ -135,12 +170,13 @@ function OpportunityModal({ selected, onClose }) {
 }
 
 export default function Opportunities() {
-  const [emails, setEmails] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [filter, setFilter] = useState("ALL");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(null);
+
+  const [emails, setEmails] = useState<EmailRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+  const [filter, setFilter] = useState<ApplicationFilter>("ALL");
+  const [search, setSearch] = useState<string>("");
+  const [selected, setSelected] = useState<EmailRecord | null>(null);
 
   const loadEmails = async () => {
     try {
@@ -149,8 +185,12 @@ export default function Opportunities() {
 
       const data = await getEmails();
       setEmails(data.emails || []);
-    } catch (err) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load emails."
+      );
     } finally {
       setLoading(false);
     }
@@ -160,25 +200,68 @@ export default function Opportunities() {
     loadEmails();
   }, []);
 
-  const updateStatus = async (id, status) => {
+  const updateStatus = async (
+    id: number,
+    status: ApplicationStatus
+  ): Promise<void> => {
     try {
-
       await updateEmailStatus(id, status);
-      setEmails((current) => current.map((item) => item.id === id ? { ...item, application_status: status, } : item));
-      setSelected((current) => current?.id === id ? { ...current, application_status: status, } : current);
 
-    } catch (err) {
-      setError(err.message);
+      setEmails((current) =>
+        current.map((item) =>
+          item.id === id
+            ? {
+              ...item,
+              application_status:
+                status,
+            }
+            : item
+        )
+      );
+
+      setSelected((current) =>
+        current?.id === id
+          ? {
+            ...current,
+            application_status:
+              status,
+          }
+          : current
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update status."
+      );
     }
   };
 
-  const filteredEmails = useMemo(() => {
+  const filteredEmails = useMemo<EmailRecord[]>(() => {
     const q = search.trim().toLowerCase();
 
     return emails.filter((item) => {
-      const matchesFilter = filter === "ALL" || item.application_status === filter || item.email_type === filter;
-      const haystack = [item.company, item.role, item.subject, item.email_type, item.application_status,].filter(Boolean).join(" ").toLowerCase();
-      return matchesFilter && (!q || haystack.includes(q));
+
+      const matchesFilter =
+        filter === "ALL" ||
+        item.application_status === filter ||
+        item.email_type === filter;
+
+      const haystack = [
+        item.company,
+        item.role,
+        item.subject,
+        item.email_type,
+        item.application_status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return (
+        matchesFilter &&
+        (!q || haystack.includes(q))
+      );
     });
 
   }, [emails, filter, search]);
@@ -232,7 +315,7 @@ export default function Opportunities() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, role..."
               className="w-52.5 border border-[#dfe4ec] rounded-lg px-2.75 py-2.25 outline-none text-xs text-[#344054] focus:border-[#a78bfa] max-[800px]:w-full" />
 
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}
+            <select value={filter} onChange={(e) => setFilter(e.target.value as "ALL" | ApplicationStatus)}
               className="border border-[#dfe4ec] rounded-lg px-2.75 py-2.25 outline-none bg-white text-xs text-[#344054] focus:border-[#a78bfa]" >
               <option value="ALL">All</option>
 

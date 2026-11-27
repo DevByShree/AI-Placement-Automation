@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { getEmails, updateEmailStatus } from "../api";
 
-const APPLICATION_STATUSES = [
+import type { ApplicationFilter, ApplicationStatus, EmailRecord, StatusBadgeProps, } from "../type";
+
+
+const APPLICATION_STATUSES: ApplicationStatus[] = [
   "APPLIED",
   "ASSESSMENT",
   "INTERVIEW",
@@ -9,15 +12,15 @@ const APPLICATION_STATUSES = [
   "REJECTED",
 ];
 
-function prettyStatus(value = "") {
-  return value
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+function prettyStatus(value: string = ""): string {
+  return value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function StatusBadge({ status }) {
-  const classes = {
+
+function StatusBadge({ status }: StatusBadgeProps) {
+
+  const classes: Partial<Record<ApplicationStatus, string>> = {
     APPLIED: "bg-[#eef4ff] text-[#3659a8]",
     ASSESSMENT: "bg-[#fff7e8] text-[#a15c00]",
     INTERVIEW: "bg-[#f2edff] text-[#6c35a8]",
@@ -26,57 +29,75 @@ function StatusBadge({ status }) {
   };
 
   return (
-    <span
-      className={`inline-block rounded-full px-2 py-1.25 text-[9px] font-extrabold uppercase ${
-        classes[status] || "bg-[#f2f4f7] text-[#667085]"
-      }`}
-    >
+    <span className={`inline-block rounded-full px-2 py-1.25 text-[9px] font-extrabold uppercase ${classes[status] || "bg-[#f2f4f7] text-[#667085]"}`} >
       {prettyStatus(status)}
     </span>
   );
 }
 
-export default function Applications() {
-  const [emails, setEmails] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [filter, setFilter] = useState("ALL");
 
-  const loadEmails = async () => {
+export default function Applications() {
+
+  const [emails, setEmails] = useState<EmailRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+  const [filter, setFilter] =
+    useState<ApplicationFilter>("ALL");
+
+
+  const loadEmails = async (): Promise<void> => {
     try {
       setLoading(true);
       setError("");
 
       const data = await getEmails();
+
       setEmails(data.emails || []);
-    } catch (err) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load emails."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+
   useEffect(() => {
     loadEmails();
   }, []);
 
-  const applications = useMemo(() => {
+
+  const applications = useMemo<EmailRecord[]>(() => {
     return emails.filter((item) =>
-      APPLICATION_STATUSES.includes(item.application_status)
+      APPLICATION_STATUSES.includes(
+        item.application_status
+      )
     );
   }, [emails]);
 
-  const filteredApplications = useMemo(() => {
+
+  const filteredApplications = useMemo<EmailRecord[]>(() => {
+
     if (filter === "ALL") {
       return applications;
     }
 
     return applications.filter(
-      (item) => item.application_status === filter
+      (item) =>
+        item.application_status === filter
     );
+
   }, [applications, filter]);
 
-  const updateStatus = async (id, status) => {
+
+  const updateStatus = async (
+    id: number,
+    status: ApplicationStatus
+  ): Promise<void> => {
+
     try {
       await updateEmailStatus(id, status);
 
@@ -84,16 +105,23 @@ export default function Applications() {
         current.map((item) =>
           item.id === id
             ? {
-                ...item,
-                application_status: status,
-              }
+              ...item,
+              application_status:
+                status,
+            }
             : item
         )
       );
-    } catch (err) {
-      setError(err.message);
+
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update status."
+      );
     }
   };
+
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-[#172033] px-10.5 py-8.5 max-[800px]:px-4.5 max-[800px]:py-6">
@@ -177,7 +205,7 @@ export default function Applications() {
 
           <select
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => setFilter(e.target.value as ApplicationFilter)}
             className="border border-[#dfe4ec] rounded-lg px-2.75 py-2.25 bg-white outline-none text-xs text-[#344054]"
           >
             <option value="ALL">All Applications</option>
@@ -295,7 +323,7 @@ export default function Applications() {
                         onChange={(e) =>
                           updateStatus(
                             item.id,
-                            e.target.value
+                            e.target.value as ApplicationStatus
                           )
                         }
                         className="border border-[#dfe4ec] rounded-lg px-2 py-1.5 text-[10px] outline-none"
