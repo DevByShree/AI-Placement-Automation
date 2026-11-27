@@ -1,23 +1,4 @@
-import { generateText } from "./model.js";
-import { parseJsonFromModel } from "./json-utils.js";
-
-const ALLOWED_TYPES = [
-  "JOB_OPPORTUNITY",
-  "ASSESSMENT",
-  "INTERVIEW",
-  "SELECTION",
-  "REJECTION",
-  "OTHER"
-];
-
-export async function classifyEmail({
-  subject = "",
-  body = ""
-}) {
-  const messages = [
-    {
-      role: "system",
-      content: `You are an expert email classifier for a college placement automation system.
+export default classifierprompt = `You are an expert email classifier for a college placement automation system.
 
 Analyze the email's actual meaning and determine its current purpose.
 
@@ -63,36 +44,3 @@ Return ONLY valid JSON in this exact format:
   "email_type": "JOB_OPPORTUNITY",
   "reason": "The company is inviting students to participate in a recruitment drive."
 }`
-    },
-    {
-      role: "user",
-      content: `Analyze this email.
-
-SUBJECT:
-${subject}
-
-EMAIL BODY:
-${body}`
-    }
-  ];
-
-  const raw = await generateText(messages);
-
-  const parsed = parseJsonFromModel(raw);
-
-  const emailType = String(
-    parsed.email_type || "OTHER"
-  ).trim().toUpperCase();
-
-  return {
-    email_type: ALLOWED_TYPES.includes(emailType)
-      ? emailType
-      : "OTHER",
-
-    reason: String(
-      parsed.reason || "No reason provided."
-    ),
-
-    raw
-  };
-}

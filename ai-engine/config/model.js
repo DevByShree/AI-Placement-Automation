@@ -1,25 +1,18 @@
 //sagar
 
-const OLLAMA_URL =
-  process.env.OLLAMA_URL || "http://localhost:11434/api/chat";
+const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434/api/chat";
 
-const MODEL_ID =
-  process.env.MODEL_ID || "qwen2.5:1.5b ";
+const MODEL_ID = process.env.MODEL_ID || "qwen2.5:1.5b ";
 
 export async function generateText(messages) {
   const response = await fetch(OLLAMA_URL, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json", },
     body: JSON.stringify({
       model: MODEL_ID,
       messages,
       stream: false,
-      options: {
-        temperature: 0,
-        num_predict: 350,
-      },
+      options: { temperature: 0, num_predict: 350, },
     }),
   });
 
@@ -32,7 +25,6 @@ export async function generateText(messages) {
   }
 
   const data = await response.json();
-
   console.log(data)
 
   return data?.message?.content ?? "";

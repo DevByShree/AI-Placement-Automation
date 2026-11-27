@@ -1,5 +1,5 @@
 
-import { generateText } from "./model.js";
+import { generateText } from "../model.js";
 
 async function test() {
   try {

@@ -1,0 +1,42 @@
+import { generateText } from "../config/model.js";
+import { parseJsonFromModel } from "../utils/json-utils.js";
+import { validatePlacementExtraction } from "../utils/extraction-validator.js";
+import extractorprompt from "../prompts/extractor.js";
+
+export async function extractPlacementDetails({ subject = "", body = "" }) {
+  const originalEmail = `
+                          Subject: ${subject}
+                          Email body:${body}
+                          `;
+
+  const messages = [
+    {
+      role: "system",
+      content: extractorprompt,
+    },
+    {
+      role: "user",
+      content: originalEmail,
+    },
+  ];
+
+  console.log("OLLAMA EXTRACTION STARTED");
+
+  const raw = await generateText(messages);
+  console.log("OLLAMA RAW EXTRACTION:", raw);
+
+  const data = parseJsonFromModel(raw);
+
+  if (!data || Object.keys(data).length === 0) {
+    throw new Error(
+      "Ollama returned an invalid or empty JSON object."
+    );
+  }
+
+  const result = validatePlacementExtraction(data, originalEmail);
+
+  return {
+    ...result,
+    raw,
+  };
+}
