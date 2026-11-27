@@ -1,5 +1,5 @@
 
-import { generateText } from "../model.js";
+import { generateText } from "../config/model.js";
 
 async function test() {
   try {
@@ -18,8 +18,9 @@ async function test() {
 
     console.log("\nSUCCESS:", result);
 
-  } catch (error) {
-    console.error("\nGEMINI ERROR:", error.message);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("\nGEMINI ERROR:", message);
   }
 }
 

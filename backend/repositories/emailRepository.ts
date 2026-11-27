@@ -1,8 +1,9 @@
 import db from "../../database/db.js";
 import { emails } from "../../database/schema.js";
 import { desc, eq } from "drizzle-orm";
+import { ApplicationStatus, CreateEmailRecord } from "../type.js";
 
-export function createEmail(record) {
+export function createEmail(record: CreateEmailRecord) {
     const result = db
         .insert(emails)
         .values({
@@ -23,7 +24,7 @@ export function createEmail(record) {
         .onConflictDoNothing()
         .run();
 
-    let id = result.lastInsertRowid;
+    let id: number | bigint | null = result.lastInsertRowid;
 
     if (result.changes === 0 && record.gmail_message_id) {
         const existing = db.select({ id: emails.id, }).from(emails).where(eq(emails.gmailMessageId, record.gmail_message_id)).get();
@@ -37,7 +38,7 @@ export function findAllEmails() {
     return db.select().from(emails).orderBy(desc(emails.createdAt)).all();
 }
 
-export function updateEmailStatus(id, status) {
+export function updateEmailStatus(id: number, status: ApplicationStatus) {
     const allowed = ["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED",];
 
     if (!allowed.includes(status)) {

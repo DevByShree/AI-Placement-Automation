@@ -1,6 +1,6 @@
 import "dotenv/config";
-import { classifyEmail } from "../classifier.js";
-import { extractPlacementDetails } from "../extractor.js";
+import { classifyEmail } from "../services/classifier-service.js";
+import { extractPlacementDetails } from "../services/extractor-service.js";
 
 const sample = {
   subject: "Hiring: Associate Software Engineer - Accenture",
@@ -18,9 +18,10 @@ try {
 
   console.log("\n2) Extraction");
   console.log(await extractPlacementDetails(sample));
-} catch (error) {
+} catch (error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
 
-  console.error("\nAI test failed:", error.message);
+  console.error("\nAI test failed:", message);
   console.error("Check internet access, model compatibility, available RAM and package installation.");
   process.exitCode = 1;
 }

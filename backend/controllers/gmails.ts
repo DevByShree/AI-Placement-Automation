@@ -1,32 +1,54 @@
-import { findAllEmails } from "../repositories/emailRepository.js";
-import { processEmail, changeApplicationStatus } from "../services/emailService.js";
+import type { Request, Response, NextFunction } from "express";
 
-export function getEmails(req, res, next) {
+import { findAllEmails } from "../repositories/emailRepository.js";
+import {
+    processEmail,
+    changeApplicationStatus,
+} from "../services/emailService.js";
+
+export function getEmails(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
     try {
         const emails = findAllEmails();
+
         return res.json({
             success: true,
             count: emails.length,
-            emails
+            emails,
         });
+    } catch (error) {
+        next(error);
     }
-    catch (error) { next(error); }
 }
 
-export async function analyzeEmail(req, res, next) {
+
+export async function analyzeEmail(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
     try {
         const result = await processEmail(req.body);
 
         return res.status(200).json({
             success: true,
             message: "Email analyzed successfully",
-            ...result
+            ...result,
         });
+    } catch (error) {
+        next(error);
     }
-    catch (error) { next(error); }
 }
 
-export function updateApplicationStatus(req, res, next) {
+
+export function updateApplicationStatus(
+    req: Request,
+    res: Response,
+    next: NextFunction
+) {
     try {
         const id = Number(req.params.id);
         const status = req.body?.status;
@@ -34,14 +56,14 @@ export function updateApplicationStatus(req, res, next) {
         if (!Number.isInteger(id) || id <= 0) {
             return res.status(400).json({
                 success: false,
-                error: "Invalid email ID."
+                error: "Invalid email ID.",
             });
         }
 
         if (!status) {
             return res.status(400).json({
                 success: false,
-                error: "Status is required."
+                error: "Status is required.",
             });
         }
 
@@ -50,15 +72,16 @@ export function updateApplicationStatus(req, res, next) {
         if (!result.changes) {
             return res.status(404).json({
                 success: false,
-                error: "Email record not found."
+                error: "Email record not found.",
             });
         }
 
         return res.json({
             success: true,
             updated: true,
-            message: "Application status updated successfully."
+            message: "Application status updated successfully.",
         });
-
-    } catch (error) { next(error); }
+    } catch (error) {
+        next(error);
+    }
 }

@@ -1,6 +1,7 @@
 import { generateText } from "../config/model.js";
 import { parseJsonFromModel } from "../utils/json-utils.js";
 import classifierprompt from "../prompts/classifier.js"
+import type { ClassificationResponse, EmailType, } from "../type.js";
 
 const ALLOWED_TYPES = ["JOB_OPPORTUNITY", "ASSESSMENT", "INTERVIEW", "SELECTION", "REJECTION", "OTHER"];
 
@@ -11,6 +12,7 @@ export async function classifyEmail({ subject = "", body = "" }) {
                           Subject: ${subject}
                           Email body:${body}
                           `;
+
 
   const messages = [
     {
@@ -24,13 +26,21 @@ export async function classifyEmail({ subject = "", body = "" }) {
   ];
 
   const raw = await generateText(messages);
-  const parsed = parseJsonFromModel(raw);
+  const parsed = parseJsonFromModel<ClassificationResponse>(raw);
 
-  const emailType = String(parsed.email_type || "OTHER").trim().toUpperCase();
+  const emailType = String(
+    parsed.email_type || "OTHER"
+  ).trim().toUpperCase();
+
+  const validatedEmailType: EmailType =
+    ALLOWED_TYPES.includes(emailType as EmailType)
+      ? (emailType as EmailType)
+      : "OTHER";
+
 
   return {
-    email_type: ALLOWED_TYPES.includes(emailType) ? emailType : "OTHER",
+    email_type: validatedEmailType,
     reason: String(parsed.reason || "No reason provided."),
-    raw
+    raw,
   };
 }

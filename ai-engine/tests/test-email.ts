@@ -1,6 +1,6 @@
 
-import { classifyEmail } from "../classifier.js";
-import { extractPlacementDetails } from "../extractor.js";
+import { classifyEmail } from "../services/classifier-service.js";
+import { extractPlacementDetails } from "../services/extractor-service.js";
 
 const email = {
     subject: "Placement Opportunity at CallerSquad || AI Powered Tele solutions",

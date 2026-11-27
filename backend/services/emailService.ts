@@ -1,8 +1,10 @@
 import { classifyEmail } from "../../ai-engine/services/classifier-service.js";
 import { extractPlacementDetails } from "../../ai-engine/services/extractor-service.js";
 import { createEmail, updateEmailStatus } from "../repositories/emailRepository.js";
+import type { ProcessEmailInput, ProcessEmailError, EmailType, ApplicationStatus } from "../type.ts";
 
-export async function processEmail(data = {}) {
+
+export async function processEmail(data: ProcessEmailInput = {}) {
     const subject = String(data.subject ?? "");
     const body = String(data.body ?? "");
     const sender = String(data.sender ?? "");
@@ -11,7 +13,7 @@ export async function processEmail(data = {}) {
     const received_at = data.received_at ?? null;
 
     if (!subject.trim() && !body.trim()) {
-        const error = new Error("Provide an email subject or body.");
+        const error: ProcessEmailError = new Error("Provide an email subject or body.");
         error.statusCode = 400;
         throw error;
     }
@@ -41,6 +43,6 @@ export async function processEmail(data = {}) {
 
     return { classification, details, saved };
 }
-export function changeApplicationStatus(id, status) {
+export function changeApplicationStatus(id: number, status: ApplicationStatus) {
     return updateEmailStatus(id, status);
 }

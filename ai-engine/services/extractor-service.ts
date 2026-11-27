@@ -2,6 +2,7 @@ import { generateText } from "../config/model.js";
 import { parseJsonFromModel } from "../utils/json-utils.js";
 import { validatePlacementExtraction } from "../utils/placement-extraction.validator.js";
 import extractorprompt from "../prompts/extractor.js";
+import { PlacementExtraction } from "../type.js";
 
 export async function extractPlacementDetails({ subject = "", body = "" }) {
   const originalEmail = `
@@ -25,7 +26,7 @@ export async function extractPlacementDetails({ subject = "", body = "" }) {
   const raw = await generateText(messages);
   console.log("OLLAMA RAW EXTRACTION:", raw);
 
-  const data = parseJsonFromModel(raw);
+  const data = parseJsonFromModel<PlacementExtraction>(raw);
 
   if (!data || Object.keys(data).length === 0) {
     throw new Error(
@@ -33,7 +34,10 @@ export async function extractPlacementDetails({ subject = "", body = "" }) {
     );
   }
 
-  const result = validatePlacementExtraction(data, originalEmail);
+  const result = validatePlacementExtraction(
+    data,
+    originalEmail
+  );
 
   return {
     ...result,

@@ -1,4 +1,6 @@
-export function parseJsonFromModel(text) {
+export function parseJsonFromModel<T = Record<string, unknown>>(
+  text: string
+): T {
 
   if (!text || typeof text !== "string") {
     throw new Error("Model returned an empty response.");
@@ -23,9 +25,12 @@ export function parseJsonFromModel(text) {
       throw new Error("Expected a JSON object.");
     }
     return parsed;
-  } catch (error) {
+  } catch (error: unknown) {
+
+    const message = error instanceof Error ? error.message : String(error);
+
     throw new Error(
-      `Invalid JSON from model: ${error.message}\nModel response:\n${candidate}`
+      `Invalid JSON from model: ${message}\nModel response:\n${candidate}`
     );
   }
 
