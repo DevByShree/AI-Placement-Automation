@@ -1,447 +1,383 @@
 import { useEffect, useMemo, useState } from "react";
-import { getEmails, updateEmailStatus, } from "../api";
+import { getEmails, updateEmailStatus } from "../api";
+import type { ApplicationStatus, EmailRecord } from "../type";
+import type { ReactNode } from "react";
+import { useCallback } from "react";
 
-import type { ApplicationFilter, ApplicationStatus, EmailType, DetailProps, OpportunityModalProps, StatusSelectProps, TypeBadgeProps, EmailRecord, } from "../type";
+const TRACKED = ["APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED"] as const;
 
-const STATUS_OPTIONS = ["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED",];
-
-function prettyStatus(value = "") {
-  return value
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+function prettyStatus(value: string = ""): string {
+  return value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function TypeBadge({ type }: TypeBadgeProps) {
+function statusOf(item: Pick<EmailRecord, "application_status">): string {
+  return String(item.application_status || "NOT_APPLIED").trim().toUpperCase().replace(/\s+/g, "_");
+}
 
-  const map: Record<EmailType, string> = {
-    JOB_OPPORTUNITY: "Job",
-    ASSESSMENT: "Assessment",
-    INTERVIEW: "Interview",
-    SELECTION: "Selection",
-    REJECTION: "Rejection",
-    OTHER: "Review",
-  };
+function isTracked(item: Pick<EmailRecord, "application_status">): boolean {
+  return (TRACKED as readonly string[]).includes(statusOf(item));
+}
 
-  const classes: Partial<Record<EmailType, string>> = {
-    JOB_OPPORTUNITY: "bg-[#eef4ff] text-[#3659a8]",
-    ASSESSMENT: "bg-[#fff7e8] text-[#a15c00]",
-    INTERVIEW: "bg-[#f2edff] text-[#6c35a8]",
-    SELECTION: "bg-[#ecfdf3] text-[#16734a]",
-    REJECTION: "bg-[#fff1f3] text-[#b4233f]",
-  };
+// Real timestamp from the record (created_at preferred, then received_at). null if unparseable.
 
+type Urgency = { days: number; label: string; tone: "overdue" | "urgent" | "soon" | "ok" };
+
+// Deadline is free text from the AI; only show an indicator if it parses as a real date.
+
+function deadlineInfo(deadline?: string | null): Urgency | null {
+  if (!deadline) return null;
+  const d = new Date(deadline);
+  if (isNaN(d.getTime())) return null;
+  const days = Math.ceil((d.getTime() - Date.now()) / 86400000);
+  if (days < 0) return { days, label: "Closed", tone: "overdue" };
+  if (days === 0) return { days, label: "Due today", tone: "urgent" };
+  if (days <= 3) return { days, label: `${days}d left`, tone: "urgent" };
+  if (days <= 7) return { days, label: `${days}d left`, tone: "soon" };
+  return { days, label: `${days}d left`, tone: "ok" };
+}
+
+const STATUS_STYLE: Record<string, { chip: string; dot: string; hex: string }> = {
+  NOT_APPLIED: { chip: "bg-[#f2f4f7] text-[#475467]", dot: "bg-[#98a2b3]", hex: "#98a2b3" },
+  APPLIED: { chip: "bg-[#eff4ff] text-[#3538cd]", dot: "bg-[#444ce7]", hex: "#444ce7" },
+  ASSESSMENT: { chip: "bg-[#fffaeb] text-[#b54708]", dot: "bg-[#f79009]", hex: "#f79009" },
+  INTERVIEW: { chip: "bg-[#f4f3ff] text-[#5925dc]", dot: "bg-[#7a5af8]", hex: "#7a5af8" },
+  SELECTED: { chip: "bg-[#ecfdf3] text-[#067647]", dot: "bg-[#12b76a]", hex: "#12b76a" },
+  REJECTED: { chip: "bg-[#fef3f2] text-[#b42318]", dot: "bg-[#f04438]", hex: "#f04438" },
+};
+
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-1.25 text-[9px] font-extrabold uppercase ${classes[type] || "bg-[#f2f4f7] text-[#667085]"}`} >
-      {map[type] || "Review"}
-    </span>
+    <section className={`rounded-2xl border border-[#e4e7ec] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+      {children}
+    </section>
   );
 }
 
-function StatusSelect({
-  value,
-  onChange,
-}: StatusSelectProps) {
-
-  const classes: Partial<
-    Record<ApplicationStatus, string>
-  > = {
-    APPLIED:
-      "bg-[#eef4ff] text-[#3659a8]",
-
-    ASSESSMENT:
-      "bg-[#fff7e8] text-[#a15c00]",
-
-    INTERVIEW:
-      "bg-[#f2edff] text-[#6c35a8]",
-
-    SELECTED:
-      "bg-[#ecfdf3] text-[#16734a]",
-
-    REJECTED:
-      "bg-[#fff1f3] text-[#b4233f]",
-  };
-
-  const STATUS_OPTIONS: ApplicationStatus[] = [
-    "NOT_APPLIED",
-    "APPLIED",
-    "ASSESSMENT",
-    "INTERVIEW",
-    "SELECTED",
-    "REJECTED",
-  ];
-
+function PageHeader(props: {
+  title: string;
+  subtitle: string;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  badge?: ReactNode;
+}) {
   return (
-    <select
-      value={value || "NOT_APPLIED"}
-      onChange={(e) =>
-        onChange(
-          e.target.value as ApplicationStatus
-        )
-      }
-      className={`border-0 outline-none rounded-full px-2.25 py-1.75 text-[9px] font-extrabold uppercase ${classes[value] ||
-        "bg-[#f2f4f7] text-[#475467]"
-        }`}
-    >
-      {STATUS_OPTIONS.map((status) => (
-        <option
-          key={status}
-          value={status}
+    <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div className="flex items-center gap-3">
+          <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] text-[#101828]">{props.title}</h1>
+          {props.badge}
+        </div>
+        <p className="mt-1.5 mb-0 text-sm text-[#667085]">{props.subtitle}</p>
+      </div>
+      {props.onRefresh && (
+        <button
+          onClick={props.onRefresh}
+          disabled={props.refreshing}
+          className="transition hover:bg-[#f9fafb] inline-flex items-center gap-2 rounded-lg border border-[#d0d5dd] bg-white px-3.5 py-2 text-[13px] font-medium text-[#344054] disabled:opacity-60"
         >
-          {prettyStatus(status)}
-        </option>
-      ))}
-    </select>
+          <svg className={`h-4 w-4 ${props.refreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          {props.refreshing ? "Refreshing" : "Refresh"}
+        </button>
+      )}
+    </header>
   );
 }
 
-function Detail({
-  label,
-  value,
-}: DetailProps) {
+function ErrorBanner({ message, onClose }: { message: string; onClose: () => void }) {
+  if (!message) return null;
   return (
-    <div className="border border-[#edf0f5] rounded-[10px] p-3">
-      <span className="block text-[#98a2b3] text-[10px] mb-1.25">
-        {label}
-      </span>
-
-      <strong className="text-xs text-[#344054]">
-        {value || "Not provided"}
-      </strong>
+    <div className="mb-4 flex items-center justify-between rounded-xl border border-[#fecdca] bg-[#fef3f2] px-4 py-3 text-[13px] text-[#b42318]">
+      <span>{message}</span>
+      <button onClick={onClose} aria-label="Dismiss" className="border-0 bg-transparent text-lg leading-none text-inherit">×</button>
     </div>
   );
 }
 
-function OpportunityModal({ selected, onClose }: OpportunityModalProps) {
-  if (!selected) return null;
+function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-lg bg-[#eef0f4] ${className}`} />;
+}
 
+function CompanyLogo({ name }: { name?: string | null }) {
+  const letter = (name || "?").trim().slice(0, 1).toUpperCase();
+  const hue = [...(name || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
   return (
-    <div className="fixed inset-0 bg-[rgba(16,24,40,0.48)] grid place-items-center p-5 z-50" onClick={onClose} >
-      <div className="w-[min(720px,100%)] max-h-[90vh] overflow-auto bg-white rounded-2xl shadow-[0_25px_80px_rgba(16,24,40,0.22)]" onClick={(e) => e.stopPropagation()} >
+    <div
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-sm font-semibold"
+      style={{ background: `hsl(${hue} 70% 94%)`, color: `hsl(${hue} 55% 35%)` }}
+    >
+      {letter}
+    </div>
+  );
+}
 
-        <div className="px-5.5 py-5.5 border-b border-[#edf0f5] flex justify-between">
-          <div>
-            <span className="block text-[10px] font-extrabold tracking-[1.3px] text-[#7c3aed] mb-1.75">
-              EMAIL DETAILS
-            </span>
+function EmptyState({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="px-6 py-16 text-center">
+      <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[#f4f3ff] text-[#7a5af8]">
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16v12H4z" /><path d="m4 7 8 6 8-6" /></svg>
+      </div>
+      <h4 className="m-0 text-sm font-semibold text-[#344054]">{title}</h4>
+      <p className="mx-auto mt-1.5 max-w-[420px] text-[13px] leading-relaxed text-[#667085]">{text}</p>
+    </div>
+  );
+}
 
-            <h3 className="m-0 text-xl font-bold">
-              {selected.company || "Unknown company"}
-            </h3>
+function UrgencyPill({ tone, label }: { tone: "overdue" | "urgent" | "soon" | "ok"; label: string }) {
+  const map = {
+    overdue: "bg-[#f2f4f7] text-[#667085]",
+    urgent: "bg-[#fef3f2] text-[#b42318]",
+    soon: "bg-[#fffaeb] text-[#b54708]",
+    ok: "bg-[#ecfdf3] text-[#067647]",
+  };
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${map[tone]}`}>{label}</span>;
+}
+
+function useToast() {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const toast = useCallback((text: string, tone: Toast["tone"] = "success") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+  }, []);
+
+  const toastNode = (
+    <div className="fixed bottom-5 right-5 z-[60] flex flex-col gap-2" role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className={`rounded-xl border bg-white px-4 py-3 text-[13px] font-medium shadow-lg ${t.tone === "success" ? "border-[#abefc6] text-[#067647]" : "border-[#fecdca] text-[#b42318]"
+            }`}
+        >
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+
+  return { toast, toastNode };
+}
+
+
+const STATUS_OPTIONS: ApplicationStatus[] = ["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED"];
+
+function StatusSelect({ value, onChange }: { value: string; onChange: (v: ApplicationStatus) => void }) {
+  const s = STATUS_STYLE[value] ?? STATUS_STYLE.NOT_APPLIED;
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as ApplicationStatus)}
+      aria-label="Application status"
+      className={`cursor-pointer rounded-full border-0 px-3 py-1.5 text-[11px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#7a5af8] ${s.chip}`}
+    >
+      {STATUS_OPTIONS.map((o) => <option key={o} value={o}>{prettyStatus(o)}</option>)}
+    </select>
+  );
+}
+
+function Detail({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="rounded-xl border border-[#eaecf0] p-3">
+      <span className="mb-1 block text-[11px] text-[#98a2b3]">{label}</span>
+      <strong className="text-[13px] font-medium text-[#344054]">{value || "Not provided"}</strong>
+    </div>
+  );
+}
+
+function Modal({ item, onClose, onStatus }: {
+  item: EmailRecord | null; onClose: () => void; onStatus: (id: number, s: ApplicationStatus) => void;
+}) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+  if (!item) return null;
+  return (
+    <div className=" fixed inset-0 z-50 grid place-items-center bg-[rgba(16,24,40,0.5)] p-4 backdrop-blur-[2px]" onClick={onClose}>
+      <div className=" max-h-[90vh] w-[min(720px,100%)] overflow-auto rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b border-[#eaecf0] p-5">
+          <div className="flex items-center gap-3">
+            <CompanyLogo name={item.company} />
+            <div>
+              <h3 className="m-0 text-lg font-semibold text-[#101828]">{item.company || "Unknown company"}</h3>
+              <p className="m-0 text-[13px] text-[#667085]">{item.role || "Role not specified"}</p>
+            </div>
           </div>
-
-          <button onClick={onClose} className="border-0 bg-[#f2f4f7] rounded-full w-7.5 h-7.5 text-xl text-[#667085]" >
-            ×
-          </button>
+          <button onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full border-0 bg-[#f2f4f7] text-lg text-[#667085]">×</button>
         </div>
-
-        <div className="p-5 px-5.5 grid grid-cols-2 gap-3.25 max-[600px]:grid-cols-1">
-          <Detail label="Role" value={selected.role} />
-          <Detail label="Package" value={selected.package} />
-          <Detail label="Eligibility" value={selected.eligibility} />
-          <Detail label="Deadline" value={selected.deadline} />
-          <Detail label="Location" value={selected.location} />
-          <Detail label="Type" value={prettyStatus(selected.email_type)} />
+        <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+          <Detail label="Package" value={item.package} />
+          <Detail label="Eligibility" value={item.eligibility} />
+          <Detail label="Deadline" value={item.deadline} />
+          <Detail label="Location" value={item.location} />
         </div>
-
-        {selected.application_url && (
-          <a href={selected.application_url} target="_blank" rel="noreferrer" className="inline-block mx-5.5 mb-5 text-[#6941c6] text-xs font-extrabold no-underline" >
-            Open application link ↗
-          </a>
-        )}
-
-        <div className="mx-5.5 mb-5.5">
-          <h4 className="m-0 mb-2 text-xs">
-            Original email
-          </h4>
-
-          <p className="text-[#667085] text-[11px]">
-            {selected.subject}
-          </p>
-
-          <pre className="whitespace-pre-wrap bg-[#f8f9fc] border border-[#edf0f5] rounded-[9px] p-3.25 text-[10px] leading-[1.6] text-[#475467]">
-            {selected.raw_body || "No email body stored."}
+        <div className="flex flex-wrap items-center gap-4 px-5 pb-4">
+          <StatusSelect value={statusOf(item)} onChange={(s) => onStatus(item.id, s)} />
+          {item.application_url && (
+            <a href={item.application_url} target="_blank" rel="noreferrer" className="text-[13px] font-semibold text-[#6941c6] no-underline hover:underline">
+              Open application link ↗
+            </a>
+          )}
+        </div>
+        <div className="px-5 pb-5">
+          <h4 className="m-0 mb-1 text-[13px] font-semibold text-[#344054]">Original email</h4>
+          <p className="mt-0 mb-2 text-xs text-[#667085]">{item.subject}</p>
+          <pre className="m-0 whitespace-pre-wrap rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-3.5 text-[11px] leading-relaxed text-[#475467]">
+            {item.rawBody || "No email body stored."}
           </pre>
         </div>
-
       </div>
     </div>
   );
 }
 
+type Sort = "newest" | "deadline" | "company";
+
 export default function Opportunities() {
-
   const [emails, setEmails] = useState<EmailRecord[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string>("");
-  const [filter, setFilter] = useState<ApplicationFilter>("ALL");
-  const [search, setSearch] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [sort, setSort] = useState<Sort>("newest");
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<EmailRecord | null>(null);
+  const { toast, toastNode } = useToast();
 
-  const loadEmails = async () => {
+  const load = async () => {
     try {
       setLoading(true);
       setError("");
-
       const data = await getEmails();
       setEmails(data.emails || []);
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load emails."
-      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load emails.");
     } finally {
       setLoading(false);
     }
   };
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    loadEmails();
-  }, []);
-
-  const updateStatus = async (
-    id: number,
-    status: ApplicationStatus
-  ): Promise<void> => {
+  const updateStatus = async (id: number, status: ApplicationStatus) => {
     try {
       await updateEmailStatus(id, status);
-
-      setEmails((current) =>
-        current.map((item) =>
-          item.id === id
-            ? {
-              ...item,
-              application_status:
-                status,
-            }
-            : item
-        )
-      );
-
-      setSelected((current) =>
-        current?.id === id
-          ? {
-            ...current,
-            application_status:
-              status,
-          }
-          : current
-      );
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to update status."
-      );
+      setEmails((cur) => cur.map((i) => (i.id === id ? { ...i, application_status: status } : i)));
+      const moved = status !== "NOT_APPLIED";
+      if (moved) setSelected((c) => (c?.id === id ? null : c));
+      else setSelected((c) => (c?.id === id ? { ...c, application_status: status } : c));
+      toast(moved ? `Moved to Applications as ${prettyStatus(status)}` : "Status reset to Not Applied");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Failed to update status.", "error");
     }
   };
 
-  const filteredEmails = useMemo<EmailRecord[]>(() => {
+  const opportunities = useMemo(() => emails.filter((i) => !isTracked(i)), [emails]);
+
+  const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-
-    return emails.filter((item) => {
-
-      const matchesFilter =
-        filter === "ALL" ||
-        item.application_status === filter ||
-        item.email_type === filter;
-
-      const haystack = [
-        item.company,
-        item.role,
-        item.subject,
-        item.email_type,
-        item.application_status,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return (
-        matchesFilter &&
-        (!q || haystack.includes(q))
-      );
+    const list = opportunities.filter((i) => {
+      const okFilter = filter === "ALL" || i.email_type === filter ||
+        (filter === "URGENT" && (deadlineInfo(i.deadline)?.tone === "urgent"));
+      const hay = [i.company, i.role, i.subject, i.location, i.eligibility].filter(Boolean).join(" ").toLowerCase();
+      return okFilter && (!q || hay.includes(q));
     });
+    const byNewest = (a: EmailRecord, b: EmailRecord) => b.id - a.id;
+    if (sort === "company") list.sort((a, b) => (a.company || "~").localeCompare(b.company || "~"));
+    else if (sort === "deadline") {
+      const t = (i: EmailRecord) => { const d = new Date(i.deadline || ""); return isNaN(d.getTime()) ? Infinity : d.getTime(); };
+      list.sort((a, b) => t(a) - t(b));
+    } else list.sort(byNewest);
+    return list;
+  }, [opportunities, filter, search, sort]);
 
-  }, [emails, filter, search]);
+  const field = "rounded-lg border border-[#d0d5dd] bg-white px-3 py-2 text-[13px] text-[#344054] outline-none focus:border-[#a78bfa] focus:ring-2 focus:ring-[#7a5af8]/20";
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-[#172033] px-10.5 py-8.5 max-[800px]:px-4.5 max-[800px]:py-6">
+    <div className="min-h-screen bg-[#f6f7fb] px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+      <PageHeader title="Opportunities" subtitle="Placement emails you haven't acted on yet. Set a status and they move to Applications." onRefresh={load} refreshing={loading} />
+      <ErrorBanner message={error} onClose={() => setError("")} />
 
-      <header className="flex justify-between gap-5 items-start mb-7 max-[600px]:flex-col">
-        <div>
-          <p className="m-0 mb-1.75 text-[10px] font-extrabold tracking-[1.3px] text-[#7c3aed]">
-            PLACEMENT AUTOMATION
-          </p>
-
-          <h2 className="m-0 text-[28px] font-bold tracking-[-0.7px]">
-            Opportunities
-          </h2>
-
-          <p className="text-[#667085] mt-1.75 mb-0 text-[13px]">
-            AI-processed emails from your placement inbox.
-          </p>
-        </div>
-
-        <button onClick={loadEmails} className="border border-[#d8dee9] bg-white rounded-lg px-3.25 py-2.25 text-[#344054] text-xs hover:bg-gray-50" >
-          ↻ Refresh
-        </button>
-      </header>
-
-      {error && (
-        <div className="bg-[#fff1f3] text-[#b4233f] border border-[#ffd6dc] px-3.25 py-2.5 rounded-[9px] flex justify-between mb-3.75 text-xs">
-          <span>{error}</span>
-          <button onClick={() => setError("")} className="border-0 bg-transparent text-inherit text-lg" > × </button>
-        </div>
-      )}
-
-      <section className="bg-white border border-[#e9edf4] rounded-[14px] overflow-hidden">
-
-        <div className="px-5.5 py-5 border-b border-[#edf0f5] flex justify-between gap-4.5 items-center max-[800px]:flex-col max-[800px]:items-stretch">
-
-          <div>
-            <h3 className="m-0 text-base font-semibold">
-              Placement Opportunities
-            </h3>
-
-            <p className="m-0 mt-1.25 text-[#667085] text-[11px]">
-              Track all placement emails received by the system.
-            </p>
-          </div>
-
-          <div className="flex gap-2 max-[800px]:flex-col">
-
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, role..."
-              className="w-52.5 border border-[#dfe4ec] rounded-lg px-2.75 py-2.25 outline-none text-xs text-[#344054] focus:border-[#a78bfa] max-[800px]:w-full" />
-
-            <select value={filter} onChange={(e) => setFilter(e.target.value as "ALL" | ApplicationStatus)}
-              className="border border-[#dfe4ec] rounded-lg px-2.75 py-2.25 outline-none bg-white text-xs text-[#344054] focus:border-[#a78bfa]" >
-              <option value="ALL">All</option>
-
-              {STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {prettyStatus(status)}
-                </option>
-              ))}
-
-              <option value="JOB_OPPORTUNITY">
-                Job Opportunity
-              </option>
-
-              <option value="ASSESSMENT">
-                Assessment
-              </option>
-
-              <option value="INTERVIEW">
-                Interview Email
-              </option>
-            </select>
-          </div>
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#eaecf0] p-4">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, role, location…" className={`${field} min-w-[200px] flex-1`} />
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} className={field} aria-label="Filter">
+            <option value="ALL">All types</option>
+            <option value="URGENT">Urgent deadlines</option>
+            <option value="JOB_OPPORTUNITY">Job opportunity</option>
+            <option value="ASSESSMENT">Assessment</option>
+            <option value="INTERVIEW">Interview</option>
+            <option value="OTHER">Needs review</option>
+          </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={field} aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="deadline">Nearest deadline</option>
+            <option value="company">Company A–Z</option>
+          </select>
         </div>
 
         {loading ? (
-          <div className="p-18 text-center text-[#667085] text-xs">
-            Loading placement records...
-          </div>
-        ) : filteredEmails.length === 0 ? (
-          <div className="p-18 text-center text-[#667085]">
-
-            <div className="mx-auto mb-3 w-11 h-11 rounded-xl grid place-items-center bg-[#f1edff] text-[#7c3aed]">
-              ✉
-            </div>
-
-            <h4 className="m-0 text-sm text-[#344054]">
-              No placement emails found
-            </h4>
-
-            <p className="max-w-110 mx-auto mt-1.75 text-xs leading-[1.6]">
-              Start the n8n workflow and send a test placement email
-              to populate this dashboard.
-            </p>
-          </div>
+          <div className="space-y-3 p-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+        ) : rows.length === 0 ? (
+          <EmptyState title="No opportunities to show" text="New placement emails from your inbox appear here. Run the n8n workflow, or clear the filters." />
         ) : (
-
           <div className="overflow-x-auto">
-            <table className="w-full min-w-230 border-collapse">
-
+            <table className="w-full min-w-[860px] border-collapse">
               <thead>
-                <tr>
-                  {["COMPANY", "ROLE", "PACKAGE", "DEADLINE", "TYPE", "STATUS", "",].map((heading) => (
-                    <th key={heading} className="bg-[#fafbfc] text-[#98a2b3] text-[9px] tracking-[0.8px] font-extrabold text-left px-4.5 py-3 border-b border-[#edf0f5]" >
-                      {heading}
-                    </th>
+                <tr className="bg-[#f9fafb] text-left text-[12px] font-medium text-[#667085]">
+                  {["Company", "Package", "Eligibility", "Deadline", "Status", ""].map((h, i) => (
+                    <th key={i} className="border-b border-[#eaecf0] px-4 py-3 font-medium">{h}</th>
                   ))}
                 </tr>
               </thead>
-
               <tbody>
-                {filteredEmails.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#fcfcfe]" >
-                    <td className="px-4.5 py-3.75 text-xs border-b border-[#f0f2f6]">
-
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8.25 h-8.25 grid place-items-center rounded-[9px] bg-[#f1edff] text-[#7c3aed] font-extrabold shrink-0">
-                          {(item.company || "?").slice(0, 1).toUpperCase()}
+                {rows.map((i) => {
+                  const u = deadlineInfo(i.deadline);
+                  return (
+                    <tr key={i.id} className="group transition-colors hover:bg-[#fafaff]">
+                      <td className="border-b border-[#f2f4f7] px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <CompanyLogo name={i.company} />
+                          <div className="min-w-0">
+                            <div className="truncate text-[13px] font-semibold text-[#101828]">{i.company || "Unknown company"}</div>
+                            <div className="truncate text-[12px] text-[#667085]">{i.role || "Role not specified"}</div>
+                          </div>
                         </div>
-
-                        <div>
-                          <strong className="block text-[#1d2939] text-xs">
-                            {item.company || "Unknown company"}
-                          </strong>
-
-                          <small className="block text-[#98a2b3] mt-0.75 text-[9px]">
-                            {item.sender || "Unknown sender"}
-                          </small>
+                      </td>
+                      <td className="border-b border-[#f2f4f7] px-4 py-3 text-[13px] text-[#475467]">{i.package || "—"}</td>
+                      <td className="max-w-[220px] truncate border-b border-[#f2f4f7] px-4 py-3 text-[13px] text-[#475467]" title={i.eligibility || ""}>{i.eligibility || "—"}</td>
+                      <td className="border-b border-[#f2f4f7] px-4 py-3 text-[13px] text-[#475467]">
+                        <div className="flex items-center gap-2">
+                          <span>{i.deadline || "—"}</span>
+                          {u && <UrgencyPill tone={u.tone} label={u.label} />}
                         </div>
-                      </div>
-                    </td>
-
-                    <td className="px-4.5 py-3.75 text-xs text-[#475467] border-b border-[#f0f2f6]">
-                      {item.role || "—"}
-                    </td>
-
-                    <td className="px-4.5 py-3.75 text-xs text-[#475467] border-b border-[#f0f2f6]">
-                      {item.package || "—"}
-                    </td>
-
-                    <td className="px-4.5 py-3.75 text-xs text-[#475467] border-b border-[#f0f2f6]">
-                      {item.deadline || "—"}
-                    </td>
-
-                    <td className="px-4.5 py-3.75 border-b border-[#f0f2f6]">
-                      <TypeBadge type={item.email_type} />
-                    </td>
-
-                    <td className="px-4.5 py-3.75 border-b border-[#f0f2f6]">
-                      <StatusSelect value={item.application_status} onChange={(value) => updateStatus(item.id, value)} />
-                    </td>
-
-                    <td className="px-4.5 py-3.75 border-b border-[#f0f2f6]">
-                      <button onClick={() => setSelected(item)} className="border-0 bg-transparent text-[#6941c6] text-[11px] font-bold" >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="border-b border-[#f2f4f7] px-4 py-3">
+                        <StatusSelect value={statusOf(i)} onChange={(s) => updateStatus(i.id, s)} />
+                      </td>
+                      <td className="border-b border-[#f2f4f7] px-4 py-3 text-right">
+                        <button onClick={() => setSelected(i)} className="rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 text-[12px] font-semibold text-[#6941c6] hover:border-[#e9d7fe] hover:bg-[#f9f5ff]">
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
-
             </table>
           </div>
         )}
-      </section>
+      </Card>
 
-      <footer className="flex justify-between gap-2 py-4.5 px-0.5 text-[#98a2b3] text-[9px] max-[600px]:flex-col">
-        <span>
-          Placement AI • Local AI + n8n + Gmail + SQLite
-        </span>
+      <div className="flex justify-between px-0.5 pt-4 text-[12px] text-[#98a2b3]">
+        <span>Placement AI</span>
+        <span>{rows.length} of {opportunities.length} opportunities</span>
+      </div>
 
-        <span>
-          {filteredEmails.length} opportunities
-        </span>
-      </footer>
-
-      <OpportunityModal selected={selected} onClose={() => setSelected(null)} />
+      <Modal item={selected} onClose={() => setSelected(null)} onStatus={updateStatus} />
+      {toastNode}
     </div>
   );
 }

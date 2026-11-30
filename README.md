@@ -5,22 +5,26 @@ Starter scaffold for a local placement-email intelligence project.
 ## Requirements
 - Node.js 20 or newer (Node 22 recommended)
 - npm
-- Internet for the first model download
-- Enough free disk/RAM for the selected ONNX model
+- Ollama running locally with `qwen2.5:1.5b` installed
 
 ## Setup
 ```bash
 npm install
 ```
 
-## Test the local AI model
+## Configure the local AI model
+
+Copy `.env.example` to `.env` and adjust the Ollama endpoint if needed. The default is
+`http://localhost:11434`, using the `qwen2.5:1.5b` model.
+
+Pull the model once with `ollama pull qwen2.5:1.5b` if it is not installed.
+
+## Test email analysis through the local AI model
 ```bash
-npm run test:ai
+npx tsx ai-engine/tests/test.ts
 ```
 
-The first run downloads the model and can take time. The model must be compatible with
-Transformers.js/ONNX Runtime. If loading fails, check the model card and Transformers.js
-version before changing the model ID.
+AI requests are sent only to the configured local Ollama instance; there is no cloud fallback.
 
 ## Start the API
 ```bash

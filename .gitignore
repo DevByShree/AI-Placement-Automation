@@ -1,9 +1,45 @@
+
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Credentials and secrets
+credentials/
+credentials.json
+token.json
+tokens.json
+secrets.json
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database
 *.db*
 *.sqlite
-.cache/
-.DS_Store
+*.sqlite3
 
-workflows
-credentials
+# Cache and logs
+.cache/
+*.log
+logs/
+
+# Build output
+dist/
+build/
+coverage/
+
+# Local AI models
+models/
+*.gguf
+*.safetensors
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

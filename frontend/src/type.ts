@@ -103,7 +103,8 @@ export interface EmailRecord {
 
     application_status: ApplicationStatus;
 
-    raw_body?: string | null;
+    // raw_body?: string | null;
+    rawBody?: string | null;
     created_at?: string | null;
 }
 

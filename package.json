@@ -10,15 +10,13 @@
     "build": "tsc"
   },
   "dependencies": {
-    "better-sqlite3": "^11.10.0",
+    "@google/genai": "^3.6.1",
+    "better-sqlite3": "^11.8.1",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
+    "dotenv": "^16.6.1",
     "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
-    "googleapis": "^190.0.0",
-    "ollama": "^0.6.4",
-    "zod": "^4.6.7",
-    "zod-to-json-schema": "^3.25.2"
+    "googleapis": "^190.0.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
